@@ -1,0 +1,81 @@
+{
+  "plugins":{"updater":{"pubkey":"","requireSignedVersion":true,"allowDowngrades":false}},
+  "productName": "Lume Player",
+  "version": "0.2.1",
+  "identifier": "it.lume.player",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Lume Player",
+        "visible": false, "focus": false, "dragDropEnabled": false,
+        "width": 720,
+        "height": 604,
+        "minWidth": 620,
+        "minHeight": 500,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "decorations": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:",
+      "capabilities": [
+        {
+          "identifier": "player-window",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:window:allow-start-dragging",
+            "core:window:allow-internal-toggle-maximize",
+            "core:window:allow-set-theme",
+            "core:window:allow-set-size",
+            "core:window:allow-center",
+            "core:event:allow-listen",
+            "core:event:allow-unlisten",
+            "core:window:allow-theme",
+            "core:window:allow-is-focused"
+          ]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "resources": [
+      "engine/*"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "lume"
+        ],
+        "name": "Lume",
+        "role": "Viewer",
+        "contentTypes": [
+          "it.lume.presentation"
+        ],
+        "exportedType": {
+          "identifier": "it.lume.presentation",
+          "conformsTo": [
+            "public.json"
+          ]
+        }
+      }
+    ]
+  }
+}
