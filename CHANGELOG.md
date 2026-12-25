@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — Source candidate
+
+- Signal, a removable six-scene built-in with live rotation, OpenGL and CPU paths. The v1 file format is unchanged.
+
+- Italian and English with persistent selection, system defaults and localized playback hints.
+- Minimum logical window sizes tied to the initial layout.
+- Immediate presentation launch status and an optional runner timing probe.
+
 ## 0.2.1 — Initial public source snapshot
 
 - Local gallery with stacked groups, search, favorites and list view.

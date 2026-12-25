@@ -43,13 +43,15 @@ async fn engine(
     backend: String,
     options: Option<(u8, bool, u8, bool)>,
 ) -> Result<String, String> {
-    if !matches!(op.as_str(), "check" | "inspect" | "play" | "bench")
+    if !matches!(op.as_str(), "check" | "inspect" | "play" | "signal" | "bench")
         || !matches!(backend.as_str(), "auto" | "cpu" | "gl")
     {
         return Err("Operazione non valida".into());
     }
     let diagnostic = matches!(op.as_str(), "check" | "bench");
-    if !diagnostic {
+    if op == "signal" {
+        if path != "builtin:signal" { return Err("Operazione non valida".into()); }
+    } else if !diagnostic {
         access.check(&path)?;
     }
     let epoch = EPOCH.load(Ordering::SeqCst);
@@ -57,10 +59,11 @@ async fn engine(
     tauri::async_runtime::spawn_blocking(move || {
         eprintln!("Lume runner {}", op);
         let mut cmd = Command::new(root.join("engine/runner"));
+        cmd.env("LUME_LANG",if ENGLISH.load(Ordering::SeqCst){"en"}else{"it"});
         cmd.current_dir(&root).args([&op, &path, &backend]);
-        if op == "play" {
+        if op == "play" || op == "signal" {
             let (start, full, fps, hints) = options.unwrap_or((1, true, 60, true));
-            if !(1..=40).contains(&start) || !matches!(fps, 30 | 60) {
+            if (op == "signal" && start > 6) || !(1..=40).contains(&start) || !matches!(fps, 30 | 60) {
                 return Err("Parametri non validi".into());
             }
             cmd.args([
@@ -206,6 +209,13 @@ fn collect(
     }
 }
 
+static ENGLISH:std::sync::atomic::AtomicBool=std::sync::atomic::AtomicBool::new(true);
+#[tauri::command]
+fn language(app:tauri::AppHandle,english:bool)->Result<(),String>{
+    app.set_menu(menu::localized(&app,english).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    ENGLISH.store(english,Ordering::SeqCst);
+    Ok(())
+}
 fn main() {
     desk::START.set(Instant::now()).unwrap();
     #[cfg(not(target_os = "macos"))]
@@ -244,7 +254,7 @@ fn main() {
             details,
             incoming,
             versions,
-            desk::appearance,
+            language,desk::appearance,
             desk::import_doc,desk::reset_access,
             desk::default_projects,
             desk::ready,

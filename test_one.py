@@ -9,10 +9,10 @@ srv=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directo
 Thread(target=srv.serve_forever,daemon=True).start()
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path=__import__('os').getenv('CHROME','/usr/bin/chromium'))
- p=b.new_page(viewport=dict(width=1080,height=680,device_scale_factor=1.25))
+ p=b.new_page(locale="it-IT",viewport=dict(width=1080,height=680,device_scale_factor=1.25))
  p.goto('http://127.0.0.1:'+str(srv.server_port))
  p.set_default_timeout(4000)
- p.add_init_script("""window.isTauri=true;window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{if(cmd==='reset_access')sessionStorage.reset='yes';return ({versions:['0.2.1','2.13.1'],incoming:[],updates:'off',details:[290,1775000000],default_projects:'/Documenti/Lume/Projects'})[cmd]??null}}""")
+ p.add_init_script("""localStorage.signalInstalled="1";window.isTauri=true;window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{if(cmd==='reset_access')sessionStorage.reset='yes';return ({versions:['0.2.2','2.13.1'],incoming:[],updates:'off',details:[290,1775000000],default_projects:'/Documenti/Lume/Projects'})[cmd]??null}}""")
  files=[dict(path='/Progetti/'+'Percorso lungo/'*7+x.name,doc=json.loads(x.read_text()),fav=i==0) for i,x in enumerate([Path('runtime/Orbit.lume')]*3)]
  for i,x in enumerate(files):
     title=["Atlante","Sintesi","Forma"][i];x["path"]="/Progetti/"+title+".lume";x["doc"]["title"]=title;x["doc"]["scenes"][0][0]=title;x["doc"]["assets"]["blu"]["color"]=["#fa9a70","#75aaff","#63d7af"][i]

@@ -18,7 +18,7 @@ npm run tauri build -- --bundles app
 root="$PWD"
 app="$root/src-tauri/target/release/bundle/macos/Lume Player.app"
 mkdir -p "$root/output"
-dmg="$root/output/Lume-Player-arm64.dmg"
+dmg="$root/output/Lume-Player-0.2.2-arm64.dmg"
 runner="$app/Contents/Resources/engine/runner"
 test -x "$runner" || { echo "Runner mancante: $runner"; exit 1; }
 codesign --force --sign - "$runner"

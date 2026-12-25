@@ -1,3 +1,4 @@
+import {translator,systemLanguage,type Locale} from "./i18n";
 import {version as reactVersion} from "react";
 
 import {useChannel} from "./Updates";
@@ -70,6 +71,12 @@ type Doc = {
   scenes: [string, string, string, number][];
   assets: Record<string, { color: string; radii: number[] }>;
 };
+const SIGNAL = "builtin:signal";
+const signalDoc: Doc = {
+  title:"Signal", assets:{wave:{color:"#68ece1",radii:[]}},
+  scenes:["Signal","One signal.","Many phases.","Into depth.","Drag to rotate","Lume"].map(title=>[title,"","wave",0])
+};
+const signalCover = <img alt="" src="/signal.jpg" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>;
 type Entry = {
   group?:string;
   path: string;
@@ -80,7 +87,7 @@ type Entry = {
   used?: number;
 };
 const defaults = {
-  schema:2, groups:[] as string[],
+  language:systemLanguage(), schema:2, groups:[] as string[],
   theme: "Sistema",
   color: "#3864dc",
   name: "",
@@ -133,17 +140,30 @@ function App() {
     ...defaults,
     ...JSON.parse(localStorage.getItem("player2") || "{}"),
   }));
+  const lang:Locale=p.language==="it"?"it":"en";
+  const tr=translator(lang);
+  useEffect(()=>{
+    document.documentElement.lang=lang;
+    if(native)invoke("language",{english:lang==="en"}).catch(e=>fail(e instanceof Error?e.message:String(e)));
+  },[lang]);
   const [page, go] = useState(p.ready ? 3 : 0),
     [busy, wait] = useState(""),
     [error, fail] = useState(""),
     [query, search] = useState("");
   const [verified, verify] = useState(false);
-  const channel=useChannel(p.autoCheck,autoCheck=>save({autoCheck}));
+  const channel=useChannel(lang,p.autoCheck,autoCheck=>save({autoCheck}));
   const [group,enter]=useState("");
   const [editing,edit]=useState<{old?:string,remove?:boolean,paths?:string[]}|null>(null);
   const groupDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{if(editing)groupDialog.current?.showModal()},[editing]);
   useEffect(()=>{if(localStorage.player2&&!JSON.parse(localStorage.player2).schema)save({schema:2,groups:[]})},[]);
+  // Keep this installation marker across preference resets and catalog removal.
+  useEffect(()=>{
+    if(!native || !p.ready || localStorage.signalInstalled) return;
+    if(p.files.length < 150 && !p.files.some(x=>x.path===SIGNAL))
+      save({files:[{path:SIGNAL,doc:signalDoc},...p.files]});
+    localStorage.signalInstalled="1";
+  },[p.ready]);
   function visit(g:string){enter(g);search("");filterBy("Tutti")}
   function drop(dest:string,other?:string){
     return {onDragOver:(e:React.DragEvent)=>{if(e.dataTransfer.types.includes("application/x-lume"))e.preventDefault()},
@@ -196,7 +216,7 @@ function App() {
       .then(()=>invoke("appearance",{color:p.color,mode:wanted==="dark"?2:wanted==="light"?1:0}))
       .then(read)
       .catch((e) => {
-        if (alive) fail(String(e));
+        if (alive) fail(e instanceof Error?e.message:String(e));
       });
     const media = matchMedia("(prefers-color-scheme: dark)");
     media.addEventListener("change", read);
@@ -212,17 +232,17 @@ function App() {
   useEffect(() => {
     if (!native) return;
     const win = getCurrentWindow();
-    win
-      .setSize(
-        new LogicalSize(
-          Math.min(setup ? 720 : 1120, screen.availWidth * 0.9),
-          Math.min(setup ? 604 : 760, screen.availHeight * 0.86),
-        ),
-      )
+    // CSS screen dimensions and Tauri logical units already account for DPI.
+    const size=new LogicalSize(
+      Math.floor(Math.min(setup?720:1120,screen.availWidth*.9)),
+      Math.floor(Math.min(setup?664:760,screen.availHeight*.86))
+    );
+    win.setMinSize(size)
+      .then(()=>win.setSize(size))
       .then(() => win.center())
-      .catch((e) => fail(String(e)))
+      .catch((e) => fail(e instanceof Error?e.message:String(e)))
       .then(()=>Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,1500))]))
-      .then(()=>invoke("ready")).catch(e=>fail(String(e)));
+      .then(()=>invoke("ready")).catch(e=>fail(e instanceof Error?e.message:String(e)));
   }, [setup]);
   function save(delta: Partial<typeof defaults>) {
     const next = {
@@ -233,15 +253,18 @@ function App() {
     localStorage.setItem("player2", JSON.stringify(next));
     set(next);
   }
+  const running=useRef(false);
   async function task(label: string, fn: () => Promise<void>) {
-    if (busy) return;
+    if (busy||running.current) return;
+    running.current=true;
     fail("");
     wait(label);
     try {
       await fn();
     } catch (e) {
-      fail(String(e));
+      fail(e instanceof Error?e.message:String(e));
     } finally {
+      running.current=false;
       wait("");
     }
   }
@@ -268,6 +291,7 @@ function App() {
     });
   function show(x: Entry) {
     select(x);
+    if(x.path===SIGNAL){report(lang==="en"?"Built-in interactive demo · English":"Demo interattiva integrata · Inglese");return}
     report(
       native
         ? "Controllo file…"
@@ -278,8 +302,8 @@ function App() {
         .then(([bytes, mtime]) =>
           report(
             bytes +
-              " byte · Modificato " +
-              new Date(mtime * 1000).toLocaleString("it-IT"),
+              tr(" byte · Modificato ") +
+              new Date(mtime * 1000).toLocaleString(lang),
           ),
         )
         .catch((e) => report(String(e)));
@@ -289,8 +313,8 @@ function App() {
   }, [selected]);
   async function openFile(path: string, play: boolean, start = 1, fav?:boolean) {
     if (!native) throw Error("Usa l’app desktop per aprire file locali.");
-    wait("Verifica del documento…");
-    const doc = JSON.parse(await call("inspect", path));
+    wait(play?"Apertura presentazione…":"Verifica del documento…");
+    const doc = path===SIGNAL ? signalDoc : JSON.parse(await call("inspect", path));
     const old = p.files.find((x) => x.path === path);
     if (!old && p.files.length >= 150)
       throw Error("Raccolta piena. Rimuovi un riferimento prima di importare.");
@@ -305,9 +329,9 @@ function App() {
       search("");
     }
     if (play) {
-      wait("Riproduzione · Esc per uscire");
+
       const out = await invoke<string>("engine", {
-        op: "play",
+        op: path===SIGNAL ? "signal" : "play",
         path,
         backend: p.backend,
         options: [start, p.fullscreen, p.fps, p.hints],
@@ -324,7 +348,7 @@ function App() {
   }
   function setStart(path: string, n: number) {
     select(null);
-    task("Apertura…", () => openFile(path, true, n));
+    task("Apertura presentazione…", () => openFile(path, true, n));
   }
   const queue = useRef<string[]>([]),
     reading = useRef(false);
@@ -338,9 +362,9 @@ function App() {
         if (!queue.current.length)
           queue.current.push(...(await invoke<string[]>("incoming")));
         if (!off && queue.current.length)
-          await task("Apertura…", () => openFile(queue.current.shift()!, true));
+          await task("Apertura presentazione…", () => openFile(queue.current.shift()!, true));
       } catch (e) {
-        fail(String(e));
+        fail(e instanceof Error?e.message:String(e));
       } finally {
         reading.current = false;
       }
@@ -397,7 +421,7 @@ function App() {
         try {
           results.push(await call("bench", "@", b));
         } catch (e) {
-          results.push(b.toUpperCase() + " non verificato · " + String(e));
+          results.push(b.toUpperCase() + tr(" non verificato · ") + tr(String(e)));
         }
       }
       if (stop.current) throw Error("Verifica annullata");
@@ -421,11 +445,9 @@ function App() {
     <button
       onClick={() => {
         stop.current = true;
-        invoke("cancel").catch((e) => fail(String(e)));
+        invoke("cancel").catch((e) => fail(e instanceof Error?e.message:String(e)));
       }}
-    >
-      Interrompi
-    </button>
+    >{tr("Interrompi")}</button>
   );
   const name = (x: Entry) => x.alias || x.doc.title;
   const tags = Array.from(new Set(p.files.map((x) => x.tag).filter(Boolean)));
@@ -441,39 +463,37 @@ function App() {
         .includes(query.toLowerCase()),
   );
   if (p.sort === "Nome")
-    items.sort((a, b) => name(a).localeCompare(name(b), "it"));
+    items.sort((a, b) => name(a).localeCompare(name(b), lang));
   if (p.sort === "Scene")
     items.sort((a, b) => b.doc.scenes.length - a.doc.scenes.length);
   const profile = (
     <>
-      <label>
-        Nome locale <small>Facoltativo</small>
+      <label className="setting language">{tr("Lingua")}
+        <Dropdown flags label={tr("Lingua")} value={lang} change={v=>save({language:v as Locale})} options={[["it","Italiano"],["en","English"]]}/>
+      </label>
+      <label>{tr("Nome locale")}<small>{tr("Facoltativo")}</small>
         <input
-          placeholder="Il tuo nome"
+          placeholder={tr("Il tuo nome")}
           value={p.name}
           maxLength={35}
           onChange={(e) => save({ name: e.target.value })}
         />
       </label>
-      <label>
-        Cartella dei progetti Lume
-        <button
+      <label>{tr("Cartella dei progetti Lume")}<button
           disabled={!!busy}
           className="field"
           onClick={() => choose(true)}
         >
           <FolderOpen />
-          <span title={p.folder||suggested}>{(p.folder||suggested).replace(/^\/(Users|home)\/[^/]+\//,"~/") || "Scegli una cartella"}</span>
+          <span title={p.folder||suggested}>{(p.folder||suggested).replace(/^\/(Users|home)\/[^/]+\//,"~/") || tr("Scegli una cartella")}</span>
           <ChevronRight />
         </button>
       </label>
-      <small>
-        Modifica con un clic. Alla verifica Lume crea la cartella se manca. Nessun file viene spostato.
-      </small>
+      <small>{tr("Modifica con un clic. Alla verifica Lume crea la cartella se manca. Nessun file viene spostato.")}</small>
     </>
   );
   const [section, tab] = useState("Generali");
-  const [build, versions] = useState(["0.2.1", "Non disponibile"]);
+  const [build, versions] = useState(["0.2.2", "Non disponibile"]);
   const [resetting, reset] = useState(false);
   const [copyState, copied] = useState("");
   const confirmRef = useRef<HTMLDialogElement>(null);
@@ -506,7 +526,7 @@ function App() {
     if (!native) return;
     invoke<string[]>("versions")
       .then(versions)
-      .catch((e) => fail(String(e)));
+      .catch((e) => fail(e instanceof Error?e.message:String(e)));
     const unlisten = listen<string>("player-action", (e) =>
       commands.current(e.payload),
     );
@@ -589,14 +609,14 @@ function App() {
     ...performanceRows,
     ...playbackRows,
   ]
-    .map(([label, value]) => label + ": " + value)
+    .map(([label, value]) => tr(label) + ": " + tr(value))
     .join("\n");
   const rows = (data: string[][]) => (
     <dl>
       {data.map(([label, value]) => (
         <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dt>{tr(label)}</dt>
+          <dd>{tr(value)}</dd>
         </div>
       ))}
     </dl>
@@ -633,7 +653,7 @@ function App() {
   const check = (
     <>
       <button disabled={!!busy} className="soft" onClick={diagnose}>
-        {error ? "Riprova" : p.info ? "Ripeti verifica" : "Verifica e misura"}
+        {error ? tr("Riprova") : p.info ? tr("Ripeti verifica") : tr("Verifica e misura")}
       </button>
     </>
   );
@@ -671,28 +691,25 @@ function App() {
               <Search />
               <input
                 ref={searchBox}
-                aria-label="Cerca"
-                placeholder="Cerca"
+                aria-label={tr("Cerca")}
+                placeholder={tr("Cerca")}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
             </div>
             <button
-              aria-label="Impostazioni"
+              aria-label={tr("Impostazioni")}
               onClick={() => openSettings("Generali")}
             >
-              <Settings2 />{channel.version&&<span title="Aggiornamento disponibile">•</span>}
+              <Settings2 />{channel.version&&<span title={tr("Aggiornamento disponibile")}>•</span>}
             </button>
-            <button title="Aggiunge un riferimento all’originale" onClick={()=>choose(false)}>Apri</button>
-            <button className="primary" title="Crea una copia locale e la aggiunge alla Raccolta. L’originale resta intatto." onClick={()=>task("Importazione…",importDoc)}>
-              <Plus />Importa presentazione
-            </button>
+            <button title={tr("Aggiunge un riferimento all’originale")} onClick={()=>choose(false)}>{tr("Apri")}</button>
+            <button className="primary" title={tr("Crea una copia locale e la aggiunge alla Raccolta. L’originale resta intatto.")} onClick={()=>task("Importazione…",importDoc)}>
+              <Plus />{tr("Importa presentazione")}</button>
           </>
         ) : page === 4 ? (
           <button disabled={!!busy} onClick={gallery}>
-            <X />
-            Chiudi
-          </button>
+            <X />{tr("Chiudi")}</button>
         ) : (
           null
         )}
@@ -703,62 +720,49 @@ function App() {
       >
         {setup ? (
           <section className="setup">
-            <h2>Configura Lume Player</h2>
-            <p>
-              Le preferenze restano sul dispositivo. Puoi modificarle in
-              Impostazioni.
-            </p>
+            <h2>{tr("Configura Lume Player")}</h2>
+            <p>{tr("Le preferenze restano sul dispositivo. Puoi modificarle in Impostazioni.")}</p>
             <h3>
-              <UserRound /> Spazio personale
-            </h3>
+              <UserRound />{tr("Spazio personale")}</h3>
             {profile}
             <h3>
-              <Cpu /> Motore di riproduzione
-            </h3>
+              <Cpu />{tr("Motore di riproduzione")}</h3>
             <div className="state" role="status">
               <span className={busy ? "pulse" : verified ? "ok" : ""} />
-              {busy ||
+              {tr(busy) ||
                 (verified
-                  ? "Verifica completata · " + p.backend.toUpperCase()
+                  ? tr("Verifica completata · ") + p.backend.toUpperCase()
                   : error
-                    ? "Verifica richiesta"
-                    : "Da verificare")}
+                    ? tr("Verifica richiesta")
+                    : tr("Da verificare"))}
             </div>
-            {error && <pre role="alert">{error}</pre>}
+            {error && <pre role="alert">{tr(error)}</pre>}
             {verified ? (
               <details>
-                <summary>Risultati e versioni</summary>
+                <summary>{tr("Risultati e versioni")}</summary>
                 {rows([...osVersions, ...performanceRows])}
               </details>
             ) : (
-              <small>
-                Il controllo avviene in memoria, senza aprire finestre.
-              </small>
+              <small>{tr("Il controllo avviene in memoria, senza aprire finestre.")}</small>
             )}
             <footer>
               {cancelButton}
               {p.ready ? (
-                <button disabled={!!busy} onClick={gallery}>
-                  Annulla
-                </button>
+                <button disabled={!!busy} onClick={gallery}>{tr("Annulla")}</button>
               ) : (
-                !native && <button onClick={gallery}>Anteprima web</button>
+                !native && <button onClick={gallery}>{tr("Anteprima web")}</button>
               )}
               {verified ? (
                 <>
                   <button onClick={diagnose}>
-                    <RotateCcw />
-                    Ripeti
-                  </button>
+                    <RotateCcw />{tr("Ripeti")}</button>
                   <button
                     className="primary"
                     onClick={() => {
                       save({ ready: true });
                       gallery();
                     }}
-                  >
-                    Apri raccolta
-                  </button>
+                  >{tr("Apri raccolta")}</button>
                 </>
               ) : (
                 <button
@@ -766,7 +770,7 @@ function App() {
                   className="primary"
                   onClick={diagnose}
                 >
-                  {busy ? "Attendi…" : error ? "Riprova" : "Verifica e misura"}
+                  {busy ? tr("Attendi…") : error ? tr("Riprova") : tr("Verifica e misura")}
                 </button>
               )}
             </footer>
@@ -774,20 +778,20 @@ function App() {
         ) : page === 3 ? (
           <section className="gallery">
             <div className="toolbar">
-              <h2 {...drop("")}>{group?<button onClick={()=>visit("")}>Raccolta / {group}</button>:"Raccolta"}</h2>
-              {!group&&<button className="soft" onClick={()=>edit({})}>Nuovo gruppo</button>}
+              <h2 {...drop("")}>{group?<button onClick={()=>visit("")}>{tr("Raccolta /")} {group}</button>:tr("Raccolta")}</h2>
+              {!group&&<button className="soft" onClick={()=>edit({})}>{tr("Nuovo gruppo")}</button>}
               {p.files.length > 0 && (<>
-                  <Dropdown label="Filtra" value={filter} change={filterBy} options={[["Tutti","Tutti"],["Preferiti","Preferiti"],...tags.map((t):[string,string]=>["tag:"+t,"#"+t])]} />
-                  <Dropdown label="Ordina" value={p.sort} change={sort=>save({sort})} options={[["Recenti","Recenti"],["Nome","Nome"],["Scene","Scene"]]} />
+                  <Dropdown label={tr("Filtra")} value={filter} change={filterBy} options={[["Tutti",tr("Tutti")],["Preferiti",tr("Preferiti")],...tags.map((t):[string,string]=>["tag:"+t,"#"+t])]} />
+                  <Dropdown label={tr("Ordina")} value={p.sort} change={sort=>save({sort})} options={[["Recenti",tr("Recenti")],["Nome",tr("Nome")],["Scene",tr("Scene")]]} />
                   <button
-                    aria-label="Griglia"
+                    aria-label={tr("Griglia")}
                     aria-pressed={!p.list}
                     onClick={() => save({ list: false })}
                   >
                     <LayoutGrid />
                   </button>
                   <button
-                    aria-label="Lista"
+                    aria-label={tr("Lista")}
                     aria-pressed={p.list}
                     onClick={() => save({ list: true })}
                   >
@@ -802,27 +806,21 @@ function App() {
                 const old=editing.old;
                 const next=editing.remove?"":String(new FormData(e.currentTarget).get("title")).trim();
                 if(!editing.remove&&(!next||p.groups.some(g=>g!==old&&g.toLowerCase()===next.toLowerCase()))){
-                  const input=e.currentTarget.elements.namedItem("title") as HTMLInputElement;input.setCustomValidity("Scegli un nome libero");input.reportValidity();return;
+                  const input=e.currentTarget.elements.namedItem("title") as HTMLInputElement;input.setCustomValidity(tr("Scegli un nome libero"));input.reportValidity();return;
                 }
                 save({groups:old?p.groups.map(g=>g===old?next:g).filter(Boolean):[...p.groups,next],files:p.files.map(x=>(old?x.group===old:editing.paths?.includes(x.path))?{...x,group:next}:x)});
                 groupDialog.current?.close();visit("");
               }}>
-              {editing.remove?<p>Sciogliere «{editing.old}»? Le presentazioni torneranno nella Raccolta. I file resteranno intatti.</p>:<label>Nome gruppo<input autoFocus name="title" required maxLength={30} defaultValue={editing.old} onInput={e=>e.currentTarget.setCustomValidity("")}/></label>}
-              <footer><button type="button" onClick={()=>groupDialog.current?.close()}>Annulla</button><button className={editing.remove?"danger":"primary"}>{editing.remove?"Sciogli":"Conferma"}</button></footer>
+              {editing.remove?<p>{tr("Sciogliere «")}{editing.old}{tr("»? Le presentazioni torneranno nella Raccolta. I file resteranno intatti.")}</p>:<label>{tr("Nome gruppo")}<input autoFocus name="title" required maxLength={30} defaultValue={editing.old} onInput={e=>e.currentTarget.setCustomValidity("")}/></label>}
+              <footer><button type="button" onClick={()=>groupDialog.current?.close()}>{tr("Annulla")}</button><button className={editing.remove?"danger":"primary"}>{editing.remove?tr("Sciogli"):tr("Conferma")}</button></footer>
               </form></dialog>}
             {!p.files.length&&!group&&!p.groups.length ? (
               <div className="empty">
                 <Files />
-                <h3>La raccolta è vuota</h3>
-                <p>
-                  Qui trovi le presentazioni aperte o importate.
-                  <br />
-                  Apri conserva il riferimento. Importa crea una copia locale.
-                </p>
+                <h3>{tr("La raccolta è vuota")}</h3>
+                <p>{tr("Qui trovi le presentazioni aperte o importate.")}<br />{tr("Apri conserva il riferimento. Importa crea una copia locale.")}</p>
                 <button className="primary" onClick={() => choose(false)}>
-                  <FolderOpen />
-                  Apri file esterno
-                </button>
+                  <FolderOpen />{tr("Apri file esterno")}</button>
               </div>
             ) : (
               <div className={p.list ? "rows" : "grid"}>
@@ -834,13 +832,13 @@ function App() {
                         {!members.length?<span className="blankSheet"><Folder/></span>:
                           members.slice(0,3).reverse().map(x=>{
                             const [title,,asset,angle]=x.doc.scenes[0];
-                            return <div key={x.path} className="cover"><strong>{title}</strong><Silk color={x.doc.assets[asset].color} angle={angle}/></div>
+                            return <div key={x.path} className="cover">{x.path===SIGNAL?signalCover:<><strong>{title}</strong><Silk color={x.doc.assets[asset].color} angle={angle}/></>}</div>
                           })}
                       </div>
-                      <div className="meta"><b>{g}</b><small>{members.length===0?"Gruppo vuoto":members.length===1?"1 progetto":members.length+" progetti"}</small></div>
+                      <div className="meta"><b>{g}</b><small>{members.length===0?tr("Gruppo vuoto"):members.length===1?tr("1 progetto"):members.length+" "+tr("progetti")}</small></div>
                     </button>
-                    <div className="actions"><button aria-label="Rinomina gruppo" onClick={()=>edit({old:g})}><MoreHorizontal/></button>
-                    <button aria-label="Sciogli gruppo" onClick={()=>edit({old:g,remove:true})}><X/></button></div>
+                    <div className="actions"><button aria-label={tr("Rinomina gruppo")} onClick={()=>edit({old:g})}><MoreHorizontal/></button>
+                    <button aria-label={tr("Sciogli gruppo")} onClick={()=>edit({old:g,remove:true})}><X/></button></div>
                   </div>
                 })}
                 {items.map((x) => (
@@ -856,42 +854,42 @@ function App() {
                       className="item"
                       disabled={!!busy}
                       onClick={() =>
-                        task("Apertura…", () => openFile(x.path, true))
+                        task("Apertura presentazione…", () => openFile(x.path, true))
                       }
                     >
                       <div className="cover">
-                        <strong>{x.doc.scenes[0][0]}</strong>
+                        {x.path===SIGNAL?signalCover:<><strong>{x.doc.scenes[0][0]}</strong>
                         <Silk
                           color={x.doc.assets[x.doc.scenes[0][2]].color}
                           angle={x.doc.scenes[0][3]}
                         />
-                        <Play />
+                        </>}<Play />
                       </div>
                       <div className="meta">
                         <b>{name(x)}</b>
                         <small>
-                          {x.doc.scenes.length} scene{" "}
+                          {x.doc.scenes.length} {tr(x.doc.scenes.length===1?"scena":"scene")}{" "}
                           {x.tag ? " · #" + x.tag : ""}
                         </small>
                       </div>
                       {p.list && (
                         <small>
                           {x.used
-                            ? new Date(x.used).toLocaleDateString("it-IT")
+                            ? new Date(x.used).toLocaleDateString(lang)
                             : "—"}
                         </small>
                       )}
                     </button>
                     <div className="actions">
                       <button
-                        aria-label="Preferito"
+                        aria-label={tr("Preferito")}
                         aria-pressed={!!x.fav}
                         onClick={() => patch(x, { fav: !x.fav })}
                       >
                         <Star fill={x.fav ? "currentColor" : "none"} />
                       </button>
-                      {x.group&&<button title="Togli dal gruppo" aria-label="Togli dal gruppo" onClick={()=>patch(x,{group:""})}><X/></button>}
-                      <button aria-label="Dettagli" onClick={() => show(x)}>
+                      {x.group&&<button title={tr("Togli dal gruppo")} aria-label={tr("Togli dal gruppo")} onClick={()=>patch(x,{group:""})}><X/></button>}
+                      <button aria-label={tr("Dettagli")} onClick={() => show(x)}>
                         <MoreHorizontal />
                       </button>
                     </div>
@@ -901,22 +899,20 @@ function App() {
             )}
             {(group||query||filter!=="Tutti") && !items.length && (group||filter!=="Tutti"||!p.groups.some(g=>g.toLowerCase().includes(query.toLowerCase()))) && (
               <div className="empty">
-                {group&&!query&&filter==="Tutti"?"Gruppo vuoto. Torna alla Raccolta e trascina una presentazione sul gruppo.":"Nessuna corrispondenza"}
+                {group&&!query&&filter==="Tutti"?tr("Gruppo vuoto. Torna alla Raccolta e trascina una presentazione sul gruppo."):tr("Nessuna corrispondenza")}
                 <button
                   onClick={() => {
                     search("");
                     filterBy("Tutti");
                   }}
-                >
-                  Mostra tutti
-                </button>
+                >{tr("Mostra tutti")}</button>
               </div>
             )}
             {selected && (
               <dialog
                 ref={modal}
                 onClose={() => select(null)}
-                aria-label="Dettagli progetto"
+                aria-label={tr("Dettagli progetto")}
               >
                 <form
                   onSubmit={(e) => {
@@ -935,44 +931,35 @@ function App() {
                     <b>{selected.doc.title}</b>
                     <button
                       type="button"
-                      aria-label="Chiudi dettagli"
+                      aria-label={tr("Chiudi dettagli")}
                       onClick={() => select(null)}
                     >
                       <X />
                     </button>
                   </div>
                   <small>
-                    <span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.split("/").pop()}</span>
+                    {selected.path!==SIGNAL&&<><span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.split("/").pop()}</span>
                     <span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.slice(0,selected.path.lastIndexOf("/"))}</span>
-                    {status}
+                    </>}{tr(status)}
                   </small>
                   {(status.startsWith("Questo documento")||status.startsWith("File non trovato")||status.startsWith("Accesso negato"))&&
-                    <button className="soft" type="button" onClick={()=>{select(null);choose(false)}}>Apri…</button>}
-                  <label>
-                    Nome nella raccolta
-                    <input
+                    <button className="soft" type="button" onClick={()=>{select(null);choose(false)}}>{tr("Apri…")}</button>}
+                  <label>{tr("Nome nella raccolta")}<input
                       name="alias"
                       maxLength={60}
                       defaultValue={name(selected)}
                     />
                   </label>
-                  <label>
-                    Etichetta
-                    <input
+                  <label>{tr("Etichetta")}<input
                       name="tag"
                       maxLength={30}
                       defaultValue={selected.tag}
                     />
                   </label>
-                  <small>
-                    Le modifiche riguardano solo la raccolta. Il file originale
-                    rimane intatto.
-                  </small>
+                  <small>{tr("Le modifiche riguardano solo la raccolta. Il file originale rimane intatto.")}</small>
                   {native && (
                     <div className="starter">
-                      <label>
-                        Scena iniziale
-                        <Dropdown label="Scena iniziale" name="start" options={selected.doc.scenes.map((r,i)=>[String(i+1),(i+1)+" · "+r[0]])} />
+                      <label>{tr("Scena iniziale")}<Dropdown label={tr("Scena iniziale")} name="start" options={selected.doc.scenes.map((r,i)=>[String(i+1),(i+1)+" · "+r[0]])} />
                       </label>
                       <button
                         type="button"
@@ -983,12 +970,10 @@ function App() {
                           );
                           setStart(selected.path, n);
                         }}
-                      >
-                        Presenta
-                      </button>
+                      >{tr("Presenta")}</button>
                     </div>
                   )}
-                  {native && (
+                  {native && selected.path!==SIGNAL && (
                     <button
                       type="button"
                       onClick={() =>
@@ -998,9 +983,7 @@ function App() {
                         }).catch((e) => report(String(e)))
                       }
                     >
-                      <Folder />
-                      Mostra nella cartella
-                    </button>
+                      <Folder />{tr("Mostra nella cartella")}</button>
                   )}
                   <footer>
                     <button
@@ -1014,10 +997,8 @@ function App() {
                         select(null);
                         filterBy("Tutti");
                       }}
-                    >
-                      Rimuovi dalla raccolta
-                    </button>
-                    <button className="primary">Salva</button>
+                    >{tr("Rimuovi dalla raccolta")}</button>
+                    <button className="primary">{tr("Salva")}</button>
                   </footer>
                 </form>
               </dialog>
@@ -1025,18 +1006,18 @@ function App() {
           </section>
         ) : (
           <section className="settings">
-            <nav aria-label="Preferenze">
-              <h2>Impostazioni</h2>
+            <nav aria-label={tr("Preferenze")}>
+              <h2>{tr("Impostazioni")}</h2>
               {pages.map((name, i) => {
                 const Icon = icons[i];
                 return (
                   <button
-                    key={name}
+                    key={tr(name)}
                     aria-current={section === name ? "page" : undefined}
                     onClick={() => tab(name)}
                   >
                     <Icon />
-                    {name}
+                    {tr(name)}
                   </button>
                 );
               })}
@@ -1044,25 +1025,18 @@ function App() {
             <div className="settingsBody" ref={viewRef} tabIndex={0}>
               <section className="prefs" key={section}>
                 <h2>
-                  {section === "Sistema" ? "Sistema e diagnostica" : section}
+                  {section === "Sistema" ? tr("Sistema e diagnostica") : tr(section)}
                 </h2>
                 {section === "Generali" && (
                   <>
-                    <h3>Profilo e progetti</h3>
+                    <h3>{tr("Profilo e progetti")}</h3>
                     {profile}
-                    <h3>Raccolta</h3>
-                    <label className="setting">
-                      All’avvio
-                      <Dropdown label="All’avvio" value={p.startup} change={startup=>save({startup})} options={[["Tutti","Tutti"],["Preferiti","Preferiti"]]} />
+                    <h3>{tr("Raccolta")}</h3>
+                    <label className="setting">{tr("All’avvio")}<Dropdown label={tr("All’avvio")} value={p.startup} change={startup=>save({startup})} options={[["Tutti",tr("Tutti")],["Preferiti",tr("Preferiti")]]} />
                     </label>
-                    <label className="setting">
-                      Ordina per
-                      <Dropdown label="Ordina per" value={p.sort} change={sort=>save({sort})} options={[["Recenti","Recenti"],["Nome","Nome"],["Scene","Scene"]]} />
+                    <label className="setting">{tr("Ordina per")}<Dropdown label={tr("Ordina per")} value={p.sort} change={sort=>save({sort})} options={[["Recenti",tr("Recenti")],["Nome",tr("Nome")],["Scene",tr("Scene")]]} />
                     </label>
-                    <small>
-                      Recenti porta in alto le presentazioni aperte o importate
-                      per ultime.
-                    </small>
+                    <small>{tr("Recenti porta in alto le presentazioni aperte o importate per ultime.")}</small>
                   </>
                 )}
                 {section === "Aspetto" && (
@@ -1071,7 +1045,7 @@ function App() {
                     <div className="themes">
                       {["Sistema", ...Object.keys(themes)].map((t) => (
                         <button
-                          key={t}
+                          key={tr(t)}
                           aria-pressed={p.theme === t}
                           onClick={() => save({ theme: t })}
                         >
@@ -1086,11 +1060,11 @@ function App() {
                               </>
                             )}
                           </span>
-                          {t}
+                          {tr(t)}
                         </button>
                       ))}
                     </div>
-                    <h3>Accento</h3>
+                    <h3>{tr("Accento")}</h3>
                     <div className="colors">
                       {[
                         "#3864dc",
@@ -1109,7 +1083,7 @@ function App() {
                         <button
                           className="dot"
                           key={color}
-                          aria-label={
+                          aria-label={tr(
                             [
                               "Blu",
                               "Viola",
@@ -1124,7 +1098,7 @@ function App() {
                               "Lilla",
                               "Grafite",
                             ][i]
-                          }
+                          )}
                           style={{ background: color, color: ink(color) }}
                           aria-pressed={color === p.color}
                           onClick={() => save({ color })}
@@ -1132,10 +1106,8 @@ function App() {
                           {color === p.color && <Check />}
                         </button>
                       ))}
-                      <label>
-                        Personalizzato
-                        <input
-                          aria-label="Colore personalizzato"
+                      <label>{tr("Personalizzato")}<input
+                          aria-label={tr("Colore personalizzato")}
                           type="color"
                           value={p.color}
                           onChange={(e) => save({ color: e.target.value })}
@@ -1146,29 +1118,19 @@ function App() {
                 )}
                 {section === "Riproduzione" && (
                   <>
-                    <h3>Presentazione</h3>
-                    <label className="setting">
-                      Avvio
-                      <Dropdown label="Avvio" value={p.fullscreen?"full":"window"} change={v=>save({fullscreen:v==="full"})} options={[["full","Schermo intero"],["window","Finestra"]]} />
+                    <h3>{tr("Presentazione")}</h3>
+                    <label className="setting">{tr("Avvio")}<Dropdown label={tr("Avvio")} value={p.fullscreen?"full":"window"} change={v=>save({fullscreen:v==="full"})} options={[["full",tr("Schermo intero")],["window",tr("Finestra")]]} />
                     </label>
-                    <label className="setting">
-                      Mostra i comandi sulla scena
-                      <input
+                    <label className="setting">{tr("Mostra i comandi sulla scena")}<input
                         type="checkbox"
                         checked={p.hints}
                         onChange={(e) => save({ hints: e.target.checked })}
                       />
                     </label>
-                    <small>
-                      Per iniziare da una scena specifica, scegli Dettagli nel
-                      menu del progetto.
-                    </small>
-                    <h3>Comandi del relatore</h3>
+                    <small>{tr("Per iniziare da una scena specifica, scegli Dettagli nel menu del progetto.")}</small>
+                    <h3>{tr("Comandi del relatore")}</h3>
                     {rows(shortcuts)}
-                    <small>
-                      Durante lo schermo nero l’animazione resta in pausa. Premi
-                      B per riprendere dallo stesso punto.
-                    </small>
+                    <small>{tr("Durante lo schermo nero l’animazione resta in pausa. Premi B per riprendere dallo stesso punto.")}</small>
                   </>
                 )}
                 {section === "Grafica" && (
@@ -1176,44 +1138,33 @@ function App() {
                     <h3>Rendering</h3>
                     <label className="setting">
                       Backend
-                      <Dropdown label="Backend" value={p.backend} change={backend=>save({backend})} options={[["auto","Automatico"],["gl","OpenGL"],["cpu","Software CPU"]]} />
+                      <Dropdown label="Backend" value={p.backend} change={backend=>save({backend})} options={[["auto",tr("Automatico")],["gl","OpenGL"],["cpu",tr("Software CPU")]]} />
                     </label>
                     <small>
                       {p.backend === "auto"
-                        ? "Prova OpenGL e passa alla CPU se il contesto non è disponibile."
+                        ? tr("Prova OpenGL e passa alla CPU se il contesto non è disponibile.")
                         : p.backend === "gl"
-                          ? "Richiede OpenGL. In caso di errore seleziona Automatico."
-                          : "Usa pygame-ce sulla CPU anche se OpenGL è disponibile."}
+                          ? tr("Richiede OpenGL. In caso di errore seleziona Automatico.")
+                          : tr("Usa pygame-ce sulla CPU anche se OpenGL è disponibile.")}
                     </small>
                     {rows(playbackRows.slice(1, 2))}
-                    <h3>Uscita video</h3>
+                    <h3>{tr("Uscita video")}</h3>
                     {rows(playbackRows.slice(2, 3))}
-                    <label className="setting">
-                      Limite fotogrammi
-                      <Dropdown label="Limite fotogrammi" value={p.fps} change={v=>save({fps:Number(v)})} options={[["60","60 fps"],["30","30 fps"]]} />
+                    <label className="setting">{tr("Limite fotogrammi")}<Dropdown label={tr("Limite fotogrammi")} value={p.fps} change={v=>save({fps:Number(v)})} options={[["60","60 fps"],["30","30 fps"]]} />
                     </label>
-                    <small>
-                      La risoluzione interna è fissa. Il limite non indica la
-                      frequenza raggiunta.
-                    </small>
-                    <h3>Contesto fuori schermo</h3>
+                    <small>{tr("La risoluzione interna è fissa. Il limite non indica la frequenza raggiunta.")}</small>
+                    <h3>{tr("Contesto fuori schermo")}</h3>
                     {rows(glRows)}
-                    <button className="soft" onClick={() => tab("Sistema")}>
-                      Apri diagnostica
-                    </button>
+                    <button className="soft" onClick={() => tab("Sistema")}>{tr("Apri diagnostica")}</button>
                   </>
                 )}
                 {section === "Sistema" && (
                   <>
-                    <h3>Versioni installate</h3>
+                    <h3>{tr("Versioni installate")}</h3>
                     {rows(osVersions)}
-                    <h3>Ultima verifica silenziosa</h3>
+                    <h3>{tr("Ultima verifica silenziosa")}</h3>
                     {rows(performanceRows)}
-                    <small>
-                      Mediana di 30 campioni. CPU e OpenGL svolgono prove
-                      diverse. Il risultato fuori schermo può differire dalla
-                      proiezione.
-                    </small>
+                    <small>{tr("Mediana di 30 campioni. CPU e OpenGL svolgono prove diverse. Il risultato fuori schermo può differire dalla proiezione.")}</small>
                     <div className="tools">
                       {check}
                       <button
@@ -1228,17 +1179,15 @@ function App() {
                             );
                           }
                         }}
-                      >
-                        Copia report
-                      </button>
+                      >{tr("Copia report")}</button>
                     </div>
-                    <small role="status">{copyState}</small>
+                    <small role="status">{tr(copyState)}</small>
                     <details
                       open={copyState.startsWith("Seleziona") || undefined}
                     >
-                      <summary>Anteprima del report</summary>
+                      <summary>{tr("Anteprima del report")}</summary>
                       <textarea
-                        aria-label="Report"
+                        aria-label={tr("Report")}
                         ref={reportRef}
                         readOnly
                         value={summary}
@@ -1246,23 +1195,20 @@ function App() {
                     </details>
                     {native && (
                       <details>
-                        <summary>Finestra e tema nativo</summary>
+                        <summary>{tr("Finestra e tema nativo")}</summary>
                         {rows(windowInfo)}
                       </details>
                     )}
-                    <small>
-                      Il report esclude nome del profilo, cartelle, titoli e
-                      percorsi.
-                    </small>
+                    <small>{tr("Il report esclude nome del profilo, cartelle, titoli e percorsi.")}</small>
                   </>
                 )}
                 {section === "Informazioni" && (
                   <>
                     <h3>Lume Player {build[0]}</h3>
-                    <p>Riproduzione locale di documenti Lume v1.</p>
+                    <p>{tr("Riproduzione locale di documenti Lume v1.")}</p>
                     {rows(osVersions)}
                     {channel.ui}
-                    <h3>Licenze</h3>
+                    <h3>{tr("Licenze")}</h3>
                     {rows([
                       ["Lume Core · Lume Studio", "Apache-2.0"],
                       ["Python", "PSF"],
@@ -1274,25 +1220,18 @@ function App() {
                       ["Lucide", "ISC / MIT"],
                     ])}
                     <details>
-                      <summary>Licenza di Lume Core</summary>
+                      <summary>{tr("Licenza di Lume Core")}</summary>
                       <pre>{licenseText}</pre>
                     </details>
                   </>
                 )}
                 {section === "Manutenzione" && (
                   <>
-                    <h3>Controlli</h3>
-                    <p>
-                      Verifica il runtime prima di modificare la configurazione.
-                    </p>
-                    <button className="soft" onClick={() => tab("Sistema")}>
-                      Sistema e diagnostica
-                    </button>
-                    <h3>Configurazione e ripristino</h3>
-                    <p>
-                      Rivedi il profilo, la cartella dei progetti e la verifica
-                      iniziale.
-                    </p>
+                    <h3>{tr("Controlli")}</h3>
+                    <p>{tr("Verifica il runtime prima di modificare la configurazione.")}</p>
+                    <button className="soft" onClick={() => tab("Sistema")}>{tr("Sistema e diagnostica")}</button>
+                    <h3>{tr("Configurazione e ripristino")}</h3>
+                    <p>{tr("Rivedi il profilo, la cartella dei progetti e la verifica iniziale.")}</p>
                     <button
                       className="soft"
                       disabled={!!busy}
@@ -1301,33 +1240,23 @@ function App() {
                         verify(false);
                         go(0);
                       }}
-                    >
-                      Riconfigura Lume
-                    </button>
-                    <p>
-                      Azzera il profilo e torna alla configurazione iniziale.
-                    </p>
+                    >{tr("Riconfigura Lume")}</button>
+                    <p>{tr("Azzera il profilo e torna alla configurazione iniziale.")}</p>
                     <button
                       className="soft"
                       disabled={!!busy}
                       onClick={() => reset(true)}
-                    >
-                      Ripristina tutte le impostazioni…
-                    </button>
+                    >{tr("Ripristina tutte le impostazioni…")}</button>
                     {resetting && (
                       <dialog
                         ref={confirmRef}
-                        aria-label="Conferma ripristino"
+                        aria-label={tr("Conferma ripristino")}
                         onClose={() => reset(false)}
                       >
-                        <b>Ripristinare Lume?</b>
-                        <p>
-                          Saranno azzerati profilo, tema, impostazioni, cartella selezionata, autorizzazioni, gruppi, preferiti, recenti e riferimenti. Dovrai riaprire i documenti. Nessun file o cartella sul disco verrà cancellato.
-                        </p>
+                        <b>{tr("Ripristinare Lume?")}</b>
+                        <p>{tr("Saranno azzerati profilo, tema, impostazioni, cartella selezionata, autorizzazioni, gruppi, preferiti, recenti e riferimenti. Dovrai riaprire i documenti. Nessun file o cartella sul disco verrà cancellato.")}</p>
                         <footer>
-                          <button autoFocus onClick={() => reset(false)}>
-                            Annulla
-                          </button>
+                          <button autoFocus onClick={() => reset(false)}>{tr("Annulla")}</button>
                           <button
                             className="danger"
                             onClick={()=>task("Ripristino…",async()=>{
@@ -1336,9 +1265,7 @@ function App() {
                               localStorage.removeItem("player2");localStorage.removeItem("lastCheck");
                               location.reload();
                             }).finally(()=>reset(false))}
-                          >
-                            Ripristina
-                          </button>
+                          >{tr("Ripristina")}</button>
                         </footer>
                       </dialog>
                     )}
@@ -1350,11 +1277,11 @@ function App() {
         )}
       </div>
       {!setup && (busy || error) && (
-        <aside role="status">
-          {busy || error}
+        <aside role="status" aria-live="polite" aria-atomic="true">
+          {tr(busy || error)}
           {cancelButton}
           {error && (
-            <button aria-label="Chiudi errore" onClick={() => fail("")}>
+            <button aria-label={tr("Chiudi errore")} onClick={() => fail("")}>
               <X />
             </button>
           )}

@@ -1000,3 +1000,11 @@ header .search:focus-within{outline:2px solid color-mix(in srgb,var(--accent) 72
 .rows .meta b{font-size:14px;line-height:1.45}
 .rows .item>.cover{box-shadow:none}
 .rows .blankSheet{border-radius:6px}
+.language{display:flex!important;justify-content:space-between;align-items:center;gap:10px}
+.language .combo{min-width:155px}
+.flag{font-size:16px;margin-right:8px}
+.setup .language{margin:6px 0}
+.setup h3{margin-top:14px}
+.settings nav button{white-space:normal;line-height:1.3}
+@media(max-width:700px){.settings nav{width:155px}.settings nav button{font-size:12px;padding:8px}.settings .prefs{width:94%}}
+.language .combo .flag,.comboList .flag{width:20px;height:12px;display:inline-block;vertical-align:middle;border-radius:2px;stroke:none;margin-right:8px}

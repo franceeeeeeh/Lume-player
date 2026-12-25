@@ -60,6 +60,8 @@ def points(asset,angle,time):
 
 def play(path,backend,mode,start,full,fps,hints):
     import pygame as pg
+    import os
+    en=os.getenv("LUME_LANG","en")=="en"
     from lume_core import Scene,Rect,Text,run
     from time import perf_counter
     d=load(path)
@@ -90,7 +92,7 @@ def play(path,backend,mode,start,full,fps,hints):
     s.labels=[]
     for title,sub,*_ in rows:
         s.labels.extend([s.add(Text(title,80,282,76,alpha=0)),s.add(Text(sub,80,380,30,'#becce5',alpha=0))])
-    s.add(Text('Spazio   Avanti       ←   Indietro       B   Nero      N° + Invio   Vai      A / D   Inclina       Esc   Esci',80,630,22,'#9baecf'))
+    s.add(Text('Space   Next       ←   Back       B   Blackout      # + Enter   Go      A / D   Tilt       Esc   Exit' if en else 'Spazio   Avanti       ←   Indietro       B   Nero      N° + Invio   Vai      A / D   Inclina       Esc   Esci',80,630,22,'#9baecf'))
     groups={}
     for key,asset in d['assets'].items():
         groups[key]=[Rect(0,0,6,6,asset['color'],radius=3) for _ in points(asset,0,0)]
@@ -115,7 +117,7 @@ def play(path,backend,mode,start,full,fps,hints):
     def digit(k):
         if s.blank:return
         s.number=(s.number+k)[-2:]
-        s.counter.value=f'Vai alla scena   {s.number}   /   {len(rows)}'
+        s.counter.value=('Go to scene' if en else 'Vai alla scena')+f'   {s.number}   /   {len(rows)}'
     def confirm():
         if not s.number:jump(s.index+1)
         elif 1<=int(s.number)<=len(rows):jump(int(s.number)-1)
@@ -135,11 +137,14 @@ def play(path,backend,mode,start,full,fps,hints):
     clock=pg.time.Clock()
     last={}
     def frame(renderer):
+        if not last and os.getenv("LUME_TIMING"):
+            import time,sys
+            print("frame",time.time_ns(),file=sys.stderr,flush=True)
         ctx=getattr(renderer,'ctx',None)
         last['engine']='GL' if ctx else 'CPU'
         last['fallback']=not ctx and backend=='auto'
         if fps==30:clock.tick(30)
-        if mode=='play':return
+        if mode=="play":return
         if ctx:ctx.finish()
         samples.append(perf_counter())
         n=len(samples)

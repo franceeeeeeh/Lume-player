@@ -4,13 +4,21 @@
 
 A desktop library and presenter for interactive, real-time Lume presentations. Organize decks locally, choose a starting scene and present from a window or in full screen.
 
-![Lume Player gallery with a two-project group and a single presentation](docs/gallery.png)
+![Signal, from a sampled wave to a live spatial sculpture](docs/signal.gif)
 
-*The Italian interface running in Chromium with synthetic test data. The desktop app uses Tauri.*
+## Signal
+
+Follow a synthetic wave as it splits into phase-shifted traces and folds into a surface. In scenes four and five, drag to turn the shape or use A and D. Press R to return to the opening. The silent preview uses frames from the actual OpenGL layer. Software playback uses fewer traces and a wireframe treatment.
+
+Signal is a trusted English-language example bundled with Player. The app registers it once per local profile when setup completes, provided there is room in the catalog. Removing the entry or resetting preferences leaves it hidden. No sample files are copied into your projects. Imported v1 documents cannot load this code or supply shaders.
+
+![Library with Signal](docs/gallery.png)
+
+[Setup](docs/setup.png) · [Settings](docs/settings.png) · English UI captured in Chromium with a test desktop bridge.
 
 ## Working with presentations
 
-- **Apri** adds a reference to an existing file. **Importa presentazione** validates a deck and copies it into the configured projects directory without overwriting a file.
+- **Open** adds a reference to an existing file. **Import presentation** validates a deck and copies it into the configured projects directory without overwriting a file.
 - Drag one card onto another to create a group. Grouping changes the local catalog and leaves files in place.
 - Use the details menu to select the first scene. During playback use arrows or Space to advance, B to blank and resume, F11 to toggle full screen and Esc to exit.
 - Reset clears local preferences, references and access grants. Original documents stay on disk.
@@ -19,7 +27,7 @@ Player is separate from the [Lume Core Python engine](https://github.com/francee
 
 ## Build on Apple Silicon
 
-The project owner tested this Player revision on Apple Silicon. This is a source distribution. Use native arm64 Terminal with Xcode Command Line Tools, Python 3.12 available as python3.12, Node.js 22.12 or later with npm, and stable Rust with Cargo. The first build needs network access for dependencies.
+The owner tested 0.2.1 on Apple Silicon. Version 0.2.2 is a source candidate pending native verification. This is a source distribution. Use native arm64 Terminal with Xcode Command Line Tools, Python 3.12 available as python3.12, Node.js 22.12 or later with npm, and stable Rust with Cargo. The first build needs network access for dependencies.
 
 ~~~sh
 git clone https://github.com/franceeeeeeh/Lume-player.git
@@ -32,7 +40,7 @@ The script installs JavaScript dependencies, creates a project-local Python envi
 | Output | Location |
 | --- | --- |
 | Application | src-tauri/target/release/bundle/macos/Lume Player.app |
-| Local disk image | output/Lume-Player-arm64.dmg |
+| Local disk image | output/Lume-Player-0.2.2-arm64.dmg |
 | Linkage audit and launch trace | output/otool.txt and output/launch.log |
 
 Close the test copy before installing. Open the local disk image and drag Lume Player to Applications. Preserve any older copy you still need. This procedure provides no Developer ID signing or notarization. If macOS blocks the app, stop and review its provenance and signing status. Keep Gatekeeper enabled.
@@ -63,3 +71,27 @@ The runner preparation step requires Python 3.12 and a compatible platform. Nati
 ## License
 
 [Apache-2.0](LICENSE) for original Player code and artwork. See [NOTICE](NOTICE), [third-party terms](THIRD_PARTY_NOTICES.md) and the [changelog](CHANGELOG.md).
+
+## Languages and sizing in 0.2.2
+
+Choose Italiano or English before entering the optional name during setup. Settings → General changes the language immediately. Player uses the system language exposed by the webview on first launch and after factory reset. Italian locales select Italian, all others select English. No language setting is sent to a remote service. The two flags are decorative. The language names are accessible to screen readers. Document content, local names, tags, file paths and raw technical output retain their original values.
+
+The shared translator is in i18n.ts with Italian source labels and en.json. Stored preference identifiers remain stable. Custom Tauri menu commands and the presenter hints follow the selected language. Predefined system commands, file dialogs, OS errors and permission prompts may follow the OS. This build has not been compiled on macOS here.
+
+The initial logical size is also the minimum for each stage. Setup uses 720 × 664 and the library uses 1120 × 760, limited to 90% of available width and 86% of available height. Tauri uses logical units. Check dragging, maximize, full screen, small displays, moving between displays and Retina scaling on the target Mac. The minimum is computed on entry to each stage.
+
+## Startup timing
+
+After the build, from the project directory run the following. The test opens the bundled internal fixture in a short windowed test and exits automatically.
+
+~~~sh
+python3.12 measure_start.py "src-tauri/target/release/bundle/macos/Lume Player.app/Contents/Resources/engine/runner"
+~~~
+
+Run once cold and twice warm. Each sample launches inspect and test sequentially. Process-to-Python includes one-file extraction and interpreter startup. Inspect total includes document validation. Python-to-frame includes imports, validation, scene creation and rendering up to the first Core frame callback. The callback does not measure the moment pixels reach the display. The script excludes the Tauri IPC and webview, presenter full-screen transition and human input. The production path still inspects metadata and validates the file again during playback. The status is shown during the blocking runner request, including while the player window is in front.
+
+## Verification
+
+Use npm ci and npm run build, then run python3.12 test_languages.py and python3.12 test_one.py with Playwright and CHROME configured. The tests use local Chromium, temporary profiles and simulated native responses for desktop-only controls. Screenshots in screens are browser captures. No DMG accompanies this candidate.
+
+Run runtime/.env/bin/python test_signal.py for controller checks. With Playwright installed, python3.12 test_signal_ui.py connects Chromium to the Python runner in CPU test mode through a test adapter. Set RUNNER_PYTHON to override the interpreter. capture.py streams 1280×720 RGB24 frames at 24 fps via EGL, bottom row first. Native macOS playback and packaging for this revision still need verification.

@@ -8,7 +8,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 os.makedirs('screens',exist_ok=True)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/usr/bin/chromium'))
- p=b.new_page(viewport=dict(width=720,height=604))
+ p=b.new_page(locale="it-IT",viewport=dict(width=720,height=604))
  p.on('pageerror',lambda e:print(e))
  p.set_default_timeout(3500)
  p.goto('http://127.0.0.1:'+str(server.server_port))
@@ -19,7 +19,7 @@ with sync_playwright() as pw:
  def click(name):p.get_by_role('button',name=name,exact=True).click()
  shot("Setup")
  p.keyboard.press("Tab")
- assert p.evaluate("document.activeElement.tagName")=="INPUT"
+ assert p.evaluate("document.activeElement.tagName")=="BUTTON"
  p.get_by_role("button",name="Verifica e misura").hover()
  assert p.locator("svg[aria-hidden=true]").count()<8
  p.get_by_placeholder('Il tuo nome').fill('Test Profile')

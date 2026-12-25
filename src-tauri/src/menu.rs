@@ -3,8 +3,11 @@ use tauri::{
     AppHandle, Runtime,
 };
 pub fn build<R: Runtime>(a: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    localized(a,true)
+}
+pub fn localized<R: Runtime>(a:&AppHandle<R>,en:bool)->tauri::Result<Menu<R>> {
     let action = |id: &str, name: &str, key: &str| MenuItem::with_id(a, id, name, true, Some(key));
-    let prefs = action("prefs", "Impostazioni…", "CmdOrCtrl+,")?;
+    let prefs = action("prefs", if en {"Settings…"}else{"Impostazioni…"}, "CmdOrCtrl+,")?;
     Menu::with_items(
         a,
         &[
@@ -28,7 +31,7 @@ pub fn build<R: Runtime>(a: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                 "File",
                 true,
                 &[
-                    &action("open", "Apri…", "CmdOrCtrl+O")?,
+                    &action("open", if en {"Open…"}else{"Apri…"}, "CmdOrCtrl+O")?,
                     #[cfg(not(target_os = "macos"))]
                     &prefs,
                     &P::separator(a)?,
@@ -39,7 +42,7 @@ pub fn build<R: Runtime>(a: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             )?,
             &Submenu::with_items(
                 a,
-                "Modifica",
+                if en {"Edit"}else{"Modifica"},
                 true,
                 &[
                     &P::undo(a, None)?,
@@ -49,16 +52,16 @@ pub fn build<R: Runtime>(a: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                     &P::copy(a, None)?,
                     &P::paste(a, None)?,
                     &P::select_all(a, None)?,
-                    &action("find", "Cerca nella raccolta", "CmdOrCtrl+F")?,
+                    &action("find", if en {"Search library"}else{"Cerca nella raccolta"}, "CmdOrCtrl+F")?,
                 ],
             )?,
             &Submenu::with_items(
                 a,
-                "Vista",
+                if en {"View"}else{"Vista"},
                 true,
                 &[
-                    &action("grid", "Griglia", "CmdOrCtrl+1")?,
-                    &action("list", "Lista", "CmdOrCtrl+2")?,
+                    &action("grid", if en {"Grid"}else{"Griglia"}, "CmdOrCtrl+1")?,
+                    &action("list", if en {"List"}else{"Lista"}, "CmdOrCtrl+2")?,
                     &P::minimize(a, None)?,
                     #[cfg(target_os = "macos")]
                     &P::fullscreen(a, None)?,
@@ -66,11 +69,11 @@ pub fn build<R: Runtime>(a: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             )?,
             &Submenu::with_items(
                 a,
-                "Aiuto",
+                if en {"Help"}else{"Aiuto"},
                 true,
                 &[
-                    &action("keys", "Comandi di presentazione", "F1")?,
-                    &MenuItem::with_id(a, "system", "Sistema e diagnostica", true, None::<&str>)?,
+                    &action("keys", if en {"Presenter controls"}else{"Comandi di presentazione"}, "F1")?,
+                    &MenuItem::with_id(a, "system", if en {"System and diagnostics"}else{"Sistema e diagnostica"}, true, None::<&str>)?,
                 ],
             )?,
         ],

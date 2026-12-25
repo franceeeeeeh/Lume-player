@@ -2,9 +2,9 @@ import {useId,useState,useRef,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
 import {Check,ChevronsUpDown} from "lucide-react";
 
-type Props={label:string; options:[string,string][]; value?:string|number; name?:string; change?:(v:string)=>void};
+type Props={flags?:boolean;label:string; options:[string,string][]; value?:string|number; name?:string; change?:(v:string)=>void};
 
-export default function Dropdown({label,options,value,name,change}:Props){
+export default function Dropdown({flags,label,options,value,name,change}:Props){
  const id=useId(), trigger=useRef<HTMLButtonElement>(null), popup=useRef<HTMLDivElement>(null);
  const [local,setLocal]=useState(options[0]?.[0]);
  const chosen=Math.max(0,options.findIndex(([v])=>v===String(value??local)));
@@ -45,6 +45,16 @@ export default function Dropdown({label,options,value,name,change}:Props){
      if(el.offsetTop+el.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=el.offsetTop+el.offsetHeight-box.clientHeight;
    }
  },[active]);
+ const icon=(v:string)=>flags?<svg className="flag" aria-hidden="true" viewBox="0 0 30 18">
+   <rect width="30" height="18" fill="white"/>
+   {v==="it"?<><path fill="#008C45" d="M0 0h10v18H0z"/><path fill="#CD212A" d="M20 0h10v18H20z"/></>:<>
+    <rect width="30" height="18" fill="#012169"/>
+    <path stroke="white" strokeWidth="4" d="M0 0L30 18M0 18L30 0"/>
+    <path stroke="#c8102e" strokeWidth="1.5" d="M0 0L30 18M0 18L30 0"/>
+    <path stroke="white" strokeWidth="6" d="M15 0V18M0 9H30"/>
+    <path stroke="#c8102e" strokeWidth="3.5" d="M15 0V18M0 9H30"/>
+   </>}
+ </svg>:null;
  return <>
  {name&&<input type="hidden" name={name} value={options[chosen][0]}/>}
  <button className="combo" type="button" role="combobox" aria-label={label} ref={trigger}
@@ -63,10 +73,10 @@ export default function Dropdown({label,options,value,name,change}:Props){
      if(i>=0)highlight(i);
    }else return;
    e.preventDefault();e.stopPropagation();
- }}><span>{options[chosen][1]}</span><ChevronsUpDown/></button>
+ }}><span>{icon(options[chosen][0])}{options[chosen][1]}</span><ChevronsUpDown/></button>
  {open&&createPortal(<div id={id} role="listbox" aria-label={label} className="comboList" ref={popup} onMouseDown={e=>e.preventDefault()}>
  {options.map(([v,t],i)=><div key={v} role="option" id={id+'-'+i} aria-selected={chosen===i} data-active={active===i}
- onClick={e=>{e.preventDefault();commit(i)}}><span>{t}</span>{chosen===i&&<Check/>}</div>)}
+ onClick={e=>{e.preventDefault();commit(i)}}><span>{icon(v)}{t}</span>{chosen===i&&<Check/>}</div>)}
  </div>,trigger.current!.closest('dialog,main')!)}
  </>
 }

@@ -1,6 +1,8 @@
+import {translator,type Locale} from "./i18n";
 import {useEffect,useState} from "react";
 import {invoke,isTauri} from "@tauri-apps/api/core";
-export function useChannel(auto:boolean,toggle:(v:boolean)=>void){
+export function useChannel(lang:Locale,auto:boolean,toggle:(v:boolean)=>void){
+ const tr=translator(lang);
  const [enabled,set]=useState(false),[version,offer]=useState(""),[message,show]=useState("Canale aggiornamenti non configurato"),[busy,wait]=useState(false);
  const check=async(install="")=>{
   wait(true);show(install?"Verifica firma e installazione…":"Verifica in corso…");offer("");
@@ -16,8 +18,8 @@ export function useChannel(auto:boolean,toggle:(v:boolean)=>void){
  const tick=()=>{if(Date.now()-Number(localStorage.lastCheck||0)>=86400000)void check()};
  tick(); const id=setInterval(tick,3600000);return ()=>clearInterval(id)
  },[auto,enabled]);
- return {version,ui:<><h3>Aggiornamenti</h3><p role="status">{message}</p>{enabled&&<>
- <button disabled={busy} className="soft" onClick={()=>check()}>Controlla ora</button>
- <label><input type="checkbox" checked={auto} onChange={e=>toggle(e.target.checked)}/>Controllo giornaliero</label>
- {version&&<button className="primary" onClick={()=>check(version)}>Scarica e installa Lume {version}</button>}</>}</>}
+ return {version,ui:<><h3>{tr("Aggiornamenti")}</h3><p role="status">{tr(message)}</p>{enabled&&<>
+ <button disabled={busy} className="soft" onClick={()=>check()}>{tr("Controlla ora")}</button>
+ <label><input type="checkbox" checked={auto} onChange={e=>toggle(e.target.checked)}/>{tr("Controllo giornaliero")}</label>
+ {version&&<button className="primary" onClick={()=>check(version)}>{tr("Scarica e installa Lume")} {version}</button>}</>}</>}
 }

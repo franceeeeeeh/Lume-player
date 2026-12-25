@@ -1,7 +1,7 @@
 {
   "plugins":{"updater":{"pubkey":"","requireSignedVersion":true,"allowDowngrades":false}},
   "productName": "Lume Player",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "identifier": "it.lume.player",
   "build": {
     "frontendDist": "../dist",
@@ -15,8 +15,6 @@
         "visible": false, "focus": false, "dragDropEnabled": false,
         "width": 720,
         "height": 604,
-        "minWidth": 620,
-        "minHeight": 500,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "decorations": true,
@@ -36,6 +34,7 @@
             "core:window:allow-internal-toggle-maximize",
             "core:window:allow-set-theme",
             "core:window:allow-set-size",
+            "core:window:allow-set-min-size",
             "core:window:allow-center",
             "core:event:allow-listen",
             "core:event:allow-unlisten",
