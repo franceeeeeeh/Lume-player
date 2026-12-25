@@ -72,11 +72,19 @@ type Doc = {
   assets: Record<string, { color: string; radii: number[] }>;
 };
 const SIGNAL = "builtin:signal";
-const signalDoc: Doc = {
-  title:"Signal", assets:{wave:{color:"#68ece1",radii:[]}},
-  scenes:["Signal","One signal.","Many phases.","Into depth.","Drag to rotate","Lume"].map(title=>[title,"","wave",0])
-};
-const signalCover = <img alt="" src="/signal.jpg" style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>;
+const demos = new Map<string,Doc>();
+function demo(title:string, labels:string[]) {
+  demos.set("builtin:"+title.toLowerCase(),{
+    title, assets:{wave:{color:"#68ece1",radii:[]}},
+    scenes:labels.map(label=>[label,"","wave",0])
+  });
+}
+demo("Signal",["Signal","One signal.","Many phases.","Into depth.","Drag to rotate","Lume"]);
+demo("Gridline",["Solar, sized.","A day of use.","Follow the sun.","Find the fit.","After sunset.","The right size."]);
+demo("Drift",["Drift","The current","Set course","Under way","Arrival","Try again"]);
+function demoCover(path:string) {
+  return <img alt="" src={"/"+path.slice(8)+".jpg"} style={{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"}}/>;
+}
 type Entry = {
   group?:string;
   path: string;
@@ -157,12 +165,18 @@ function App() {
   const groupDialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{if(editing)groupDialog.current?.showModal()},[editing]);
   useEffect(()=>{if(localStorage.player2&&!JSON.parse(localStorage.player2).schema)save({schema:2,groups:[]})},[]);
-  // Keep this installation marker across preference resets and catalog removal.
+  // The old marker also covers users who removed Signal before upgrading.
   useEffect(()=>{
-    if(!native || !p.ready || localStorage.signalInstalled) return;
-    if(p.files.length < 150 && !p.files.some(x=>x.path===SIGNAL))
-      save({files:[{path:SIGNAL,doc:signalDoc},...p.files]});
-    localStorage.signalInstalled="1";
+    if(!native || !p.ready || localStorage.trioInstalled) return;
+    const present = new Set(p.files.map(x=>x.path));
+    const additions = Array.from(demos,([path,doc])=>({path,doc}))
+      .filter(x=>!present.has(x.path) && !(x.path===SIGNAL && localStorage.signalInstalled))
+      .slice(0,Math.max(0,150-p.files.length));
+    const files=p.files.slice();
+    const index=files.findIndex(x=>x.path===SIGNAL);
+    files.splice(index<0?0:index+1,0,...additions);
+    if(additions.length)save({files});
+    localStorage.trioInstalled="1";
   },[p.ready]);
   function visit(g:string){enter(g);search("");filterBy("Tutti")}
   function drop(dest:string,other?:string){
@@ -291,7 +305,7 @@ function App() {
     });
   function show(x: Entry) {
     select(x);
-    if(x.path===SIGNAL){report(lang==="en"?"Built-in interactive demo · English":"Demo interattiva integrata · Inglese");return}
+    if(demos.has(x.path)){report(lang==="en"?"Built-in interactive demo · English":"Demo interattiva integrata · Inglese");return}
     report(
       native
         ? "Controllo file…"
@@ -314,7 +328,7 @@ function App() {
   async function openFile(path: string, play: boolean, start = 1, fav?:boolean) {
     if (!native) throw Error("Usa l’app desktop per aprire file locali.");
     wait(play?"Apertura presentazione…":"Verifica del documento…");
-    const doc = path===SIGNAL ? signalDoc : JSON.parse(await call("inspect", path));
+    const doc = demos.get(path) ?? JSON.parse(await call("inspect", path));
     const old = p.files.find((x) => x.path === path);
     if (!old && p.files.length >= 150)
       throw Error("Raccolta piena. Rimuovi un riferimento prima di importare.");
@@ -331,7 +345,7 @@ function App() {
     if (play) {
 
       const out = await invoke<string>("engine", {
-        op: path===SIGNAL ? "signal" : "play",
+        op: demos.has(path) ? "signal" : "play",
         path,
         backend: p.backend,
         options: [start, p.fullscreen, p.fps, p.hints],
@@ -832,7 +846,7 @@ function App() {
                         {!members.length?<span className="blankSheet"><Folder/></span>:
                           members.slice(0,3).reverse().map(x=>{
                             const [title,,asset,angle]=x.doc.scenes[0];
-                            return <div key={x.path} className="cover">{x.path===SIGNAL?signalCover:<><strong>{title}</strong><Silk color={x.doc.assets[asset].color} angle={angle}/></>}</div>
+                            return <div key={x.path} className="cover">{demos.has(x.path)?demoCover(x.path):<><strong>{title}</strong><Silk color={x.doc.assets[asset].color} angle={angle}/></>}</div>
                           })}
                       </div>
                       <div className="meta"><b>{g}</b><small>{members.length===0?tr("Gruppo vuoto"):members.length===1?tr("1 progetto"):members.length+" "+tr("progetti")}</small></div>
@@ -858,7 +872,7 @@ function App() {
                       }
                     >
                       <div className="cover">
-                        {x.path===SIGNAL?signalCover:<><strong>{x.doc.scenes[0][0]}</strong>
+                        {demos.has(x.path)?demoCover(x.path):<><strong>{x.doc.scenes[0][0]}</strong>
                         <Silk
                           color={x.doc.assets[x.doc.scenes[0][2]].color}
                           angle={x.doc.scenes[0][3]}
@@ -938,7 +952,7 @@ function App() {
                     </button>
                   </div>
                   <small>
-                    {selected.path!==SIGNAL&&<><span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.split("/").pop()}</span>
+                    {!demos.has(selected.path)&&<><span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.split("/").pop()}</span>
                     <span className="fileLine" title={selected.path} tabIndex={0}>{selected.path.slice(0,selected.path.lastIndexOf("/"))}</span>
                     </>}{tr(status)}
                   </small>
@@ -973,7 +987,7 @@ function App() {
                       >{tr("Presenta")}</button>
                     </div>
                   )}
-                  {native && selected.path!==SIGNAL && (
+                  {native && !demos.has(selected.path) && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1254,7 +1268,7 @@ function App() {
                         onClose={() => reset(false)}
                       >
                         <b>{tr("Ripristinare Lume?")}</b>
-                        <p>{tr("Saranno azzerati profilo, tema, impostazioni, cartella selezionata, autorizzazioni, gruppi, preferiti, recenti e riferimenti. Dovrai riaprire i documenti. Nessun file o cartella sul disco verrà cancellato.")}</p>
+                        <p>{tr("Saranno azzerati profilo, tema, impostazioni, cartella selezionata, autorizzazioni, gruppi, preferiti, recenti e riferimenti. Dovrai riaprire i documenti. Nessun file o cartella sul disco verrà cancellato. Le tre demo torneranno nella raccolta.")}</p>
                         <footer>
                           <button autoFocus onClick={() => reset(false)}>{tr("Annulla")}</button>
                           <button
@@ -1262,6 +1276,7 @@ function App() {
                             onClick={()=>task("Ripristino…",async()=>{
                               queue.current=[];
                               if(native)await invoke("reset_access");
+                              localStorage.removeItem("trioInstalled");localStorage.removeItem("signalInstalled");
                               localStorage.removeItem("player2");localStorage.removeItem("lastCheck");
                               location.reload();
                             }).finally(()=>reset(false))}

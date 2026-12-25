@@ -50,7 +50,7 @@ async fn engine(
     }
     let diagnostic = matches!(op.as_str(), "check" | "bench");
     if op == "signal" {
-        if path != "builtin:signal" { return Err("Operazione non valida".into()); }
+        if !matches!(path.as_str(), "builtin:signal" | "builtin:gridline" | "builtin:drift") { return Err("Operazione non valida".into()); }
     } else if !diagnostic {
         access.check(&path)?;
     }

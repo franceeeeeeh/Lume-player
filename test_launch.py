@@ -13,7 +13,7 @@ with sync_playwright() as w:
     p=b.new_page(locale=locale,screen=dict(width=1000,height=750),viewport=dict(width=900,height=645))
     p.set_default_timeout(3000)
     p.on("pageerror",lambda e:print(e))
-    p.add_init_script("""window.calls=[];localStorage.signalInstalled="1";window.isTauri=true;window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
+    p.add_init_script("""window.calls=[];localStorage.trioInstalled="1";window.isTauri=true;window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
       calls.push([cmd,args]);
       if(cmd==='engine'){
         if(args.op==='inspect')return JSON.stringify(JSON.parse(localStorage.player2).files[0].doc);

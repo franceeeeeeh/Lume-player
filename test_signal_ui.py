@@ -39,13 +39,34 @@ with sync_playwright() as w:
  p.reload()
  p.get_by_text('Signal',exact=True).first.wait_for()
  save('gallery')
- click('Details')
- click('Present')
- p.wait_for_timeout(1500)
- assert calls==['check','bench','bench','signal'],calls
- click('Details')
- click('Remove from library')
+ def titles():return p.evaluate('JSON.parse(localStorage.player2).files.map(x=>x.doc.title)')
+ names=['Signal','Gridline','Drift']
+ assert titles()==names
+ assert p.locator('.project img').evaluate_all('imgs=>imgs.length===3 && imgs.every(i=>i.naturalWidth>0)')
+ for name in names:
+    card=p.locator('.project').filter(has_text=name)
+    card.get_by_role('button',name='Details').click()
+    click('Present')
+    p.wait_for_function("document.querySelector('.item:not(:disabled)')!==null")
+    assert calls[-1]=='signal'
+    card.get_by_role('button',name='Details').click()
+    click('Remove from library')
+ assert calls==['check','bench','bench','signal','signal','signal'],calls
  p.reload()
  click('Settings')
- assert p.evaluate('JSON.parse(localStorage.player2).files.length===0')
- print('Signal OK')
+ assert titles()==[]
+ click('Maintenance')
+ click('Reset all settings…')
+ click('Reset')
+ click('Check and measure')
+ click('Open library')
+ p.locator('.project').nth(2).wait_for()
+ assert titles()==names
+ p.reload()
+ p.locator('.project').nth(2).wait_for()
+ assert titles()==names
+ p.evaluate("localStorage.removeItem('trioInstalled'); localStorage.signalInstalled='1';localStorage.player2=JSON.stringify({ready:true, files:[]})")
+ p.reload()
+ p.locator('.project').nth(1).wait_for()
+ assert titles()==names[1:]
+ print('Three demos, removal, reset and upgrade OK')

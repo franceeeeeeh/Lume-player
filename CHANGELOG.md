@@ -2,6 +2,8 @@
 
 ## 0.2.2 — Source candidate
 
+- Gridline and Drift join Signal. Factory reset restores all three after setup.
+- Setup uses section spacing in place of horizontal dividers.
 - Signal, a removable six-scene built-in with live rotation, OpenGL and CPU paths. The v1 file format is unchanged.
 
 - Italian and English with persistent selection, system defaults and localized playback hints.

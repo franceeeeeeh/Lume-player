@@ -6,13 +6,25 @@ A desktop library and presenter for interactive, real-time Lume presentations. O
 
 ![Signal, from a sampled wave to a live spatial sculpture](docs/signal.gif)
 
-## Signal
+## Three built-in presentations
+
+### Signal
 
 Follow a synthetic wave as it splits into phase-shifted traces and folds into a surface. In scenes four and five, drag to turn the shape or use A and D. Press R to return to the opening. The silent preview uses frames from the actual OpenGL layer. Software playback uses fewer traces and a wireframe treatment.
 
-Signal is a trusted English-language example bundled with Player. The app registers it once per local profile when setup completes, provided there is room in the catalog. Removing the entry or resetting preferences leaves it hidden. No sample files are copied into your projects. Imported v1 documents cannot load this code or supply shaders.
+### Gridline
 
-![Library with Signal](docs/gallery.png)
+Size a solar installation in a live energy dashboard. Drag the slider or press A and D to vary peak output between 1 and 10 kW. The chart and daily totals update together. This illustrative 24-hour model assumes no battery and uses synthetic demand and generation.
+
+### Drift
+
+Choose a heading with A or D or click the chart controls. Watch the crossing unfold, then advance to see whether you reached the beacon. Choose again to explore the other outcome. The currents are fictional.
+
+All three are silent, trusted English presentations shipped with the app. Press R to restart one. Gridline and Drift draw in software, with a texture compositor on OpenGL. Signal also uses procedural GPU geometry. Imported v1 documents cannot supply shaders or executable code.
+
+The three entries appear after setup. Removing a demo keeps it hidden across launches. **Settings → Maintenance → Reset all settings** restores all three after setup, while clearing your other settings and library references. Your files stay on disk. Upgrades retain previous Signal removal and add the other two if the catalog has room. No example files are copied into your projects.
+
+![Library with Signal, Gridline and Drift](docs/gallery.png)
 
 [Setup](docs/setup.png) · [Settings](docs/settings.png) · English UI captured in Chromium with a test desktop bridge.
 
@@ -95,3 +107,5 @@ Run once cold and twice warm. Each sample launches inspect and test sequentially
 Use npm ci and npm run build, then run python3.12 test_languages.py and python3.12 test_one.py with Playwright and CHROME configured. The tests use local Chromium, temporary profiles and simulated native responses for desktop-only controls. Screenshots in screens are browser captures. No DMG accompanies this candidate.
 
 Run runtime/.env/bin/python test_signal.py for controller checks. With Playwright installed, python3.12 test_signal_ui.py connects Chromium to the Python runner in CPU test mode through a test adapter. Set RUNNER_PYTHON to override the interpreter. capture.py streams 1280×720 RGB24 frames at 24 fps via EGL, bottom row first. Native macOS playback and packaging for this revision still need verification.
+
+Run `runtime/.env/bin/python test_studies.py` to exercise all 18 scenes and the live controls. Add `--egl` on systems with an EGL context to verify the GL layers. The Mac script checks the cover files before building and plays each bundled example headlessly on CPU from a temporary installation of the newly mounted image. Check native interaction and graphics on your target Mac before distribution.

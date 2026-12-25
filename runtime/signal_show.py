@@ -217,9 +217,15 @@ BLIT="""#version 330
 uniform sampler2D image;in vec2 uv;out vec4 color;
 void main(){color=texture(image,uv);}"""
 
-def play(start,full,fps,hints,test=False,backend="auto"):
+def play(start,full,fps,hints,test=False,backend="auto",kind="builtin:signal"):
     if not 1<=start<=6 or fps not in (30,60):raise ValueError("Invalid settings")
-    scene=Signal(start,hints)
+    if kind=="builtin:signal":
+        scene=Signal(start,hints)
+    elif kind in ("builtin:gridline","builtin:drift"):
+        from studies import Study
+        scene=Study(start,hints,kind)
+    else:
+        raise ValueError("Unknown built-in presentation")
     clock=pg.time.Clock()
     last={}
     def frame(renderer):
@@ -229,5 +235,5 @@ def play(start,full,fps,hints,test=False,backend="auto"):
         if test:
             if scene.index==5:pg.event.post(pg.event.Event(pg.QUIT))
             else:scene.go(scene.index+1)
-    run(scene,title="Signal  /  Lume Player",backend=backend,fullscreen=bool(full),after_draw=frame,fixed_dt=1.1 if test else None)
+    run(scene,title=kind.split(":")[1].title()+"  /  Lume Player",backend=backend,fullscreen=bool(full),after_draw=frame,fixed_dt=1.1 if test else None)
     print(json.dumps(last))

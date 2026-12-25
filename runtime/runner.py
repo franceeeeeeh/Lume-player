@@ -16,9 +16,9 @@ if op=='check':
 elif op=='bench':
     from probe import probe
     probe(backend)
-elif op in ("signal","signal-test") and backend in ("cpu","gl","auto") and path=="builtin:signal":
+elif op in ("signal","signal-test") and backend in ("cpu","gl","auto") and path in ("builtin:signal","builtin:gridline","builtin:drift"):
     from signal_show import play as show
-    show(*map(int,opts or [1,0,60,1]),test=op=="signal-test",backend=backend)
+    show(*map(int,opts or [1,0,60,1]),test=op=="signal-test",backend=backend,kind=path)
 elif op=='inspect':
     print(json.dumps(load(path)))
 elif op in ('play','test') and backend in ('cpu','auto','gl'):

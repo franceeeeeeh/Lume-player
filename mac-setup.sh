@@ -11,6 +11,9 @@ done
 python3.12 -c 'import platform,sys; sys.exit(0 if platform.machine()=="arm64" else "Serve Python 3.12 arm64")'
 node -e 'const [major,minor]=process.versions.node.split(".").map(Number); if (process.arch!=="arm64" || major<22 || (major===22 && minor<12)) throw Error("Serve Node 22.12+ arm64")'
 rustc -vV | grep 'host: aarch64-apple-darwin'
+for cover in signal gridline drift; do
+  test -s "public/$cover.jpg" || { echo "Missing demo cover: $cover"; exit 1; }
+done
 npm ci
 bash runtime/prepare.sh
 python3.12 check.py
@@ -46,6 +49,9 @@ shasum -a 256 "$dmg"
 clean=(/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME="$tmp/profile" CFFIXED_USER_HOME="$tmp/profile" TMPDIR="$tmp/temp/" LANG=en_US.UTF-8)
 cd /
 "${clean[@]}" "$runner" check @ auto
+for demo in signal gridline drift; do
+  "${clean[@]}" "$runner" signal-test "builtin:$demo" cpu || { echo "Bundled demo failed: $demo"; exit 1; }
+done
 "${clean[@]}" "$runner" inspect "$root/runtime/Orbit.lume" auto >/dev/null
 "${clean[@]}" "$runner" bench @ cpu
 "${clean[@]}" "$runner" bench @ gl || echo "OpenGL offscreen non verificato. Rimane CPU."

@@ -15,4 +15,9 @@ with tempfile.TemporaryDirectory() as tmp:
     f.write_bytes(raw)
     assert run('inspect',f).returncode==0
     assert run('unknown',f).returncode
+for name in ("signal","gridline","drift"):
+    result=run("signal-test","builtin:"+name)
+    if result.returncode:
+        raise SystemExit(f"Demo {name} failed: {result.stdout} {result.stderr}")
+assert run("signal-test","builtin:unknown").returncode
 print('OK')
